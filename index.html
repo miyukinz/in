@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <title>JS Slot Machine</title>
+    <style>
+        body { background: #333; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; font-family: 'Arial', sans-serif; }
+        #slot-machine { background: #111; border: 10px solid #444; border-radius: 20px; padding: 20px; width: 350px; text-align: center; box-shadow: 0 0 50px rgba(0,0,0,0.5); }
+        .display { background: #000; color: #f00; font-family: 'Courier New', monospace; font-size: 20px; padding: 5px; margin-bottom: 10px; border: 2px solid #333; }
+        .reels { display: flex; justify-content: space-around; background: #fff; padding: 10px; border-radius: 5px; margin-bottom: 20px; }
+        .reel { width: 80px; height: 120px; border: 2px solid #ccc; overflow: hidden; position: relative; font-size: 40px; line-height: 120px; background: white; color: #222; }
+        .controls { display: flex; justify-content: space-between; }
+        button { width: 80px; height: 50px; font-weight: bold; cursor: pointer; border-radius: 5px; border: none; background: #eee; }
+        button:disabled { opacity: 0.3; cursor: default; }
+        #bet-btn { background: #e74c3c; color: white; width: 100%; margin-bottom: 10px; height: 40px; }
+        .stop-btn { background: #3498db; color: white; }
+        #gogo-lamp { width: 80px; height: 80px; border-radius: 50%; background: #222; margin: 10px auto; transition: 0.1s; display: flex; align-items: center; justify-content: center; color: #111; font-weight: bold; font-style: italic; }
+        #gogo-lamp.light { background: #ff00ff; color: #fff; box-shadow: 0 0 30px #f0f; text-shadow: 0 0 10px #fff; }
+    </style>
+</head>
+<body>
+
+<div id="slot-machine">
+    <div class="display">CREDIT: <span id="credit">50</span></div>
+    <div class="reels">
+        <div id="reel0" class="reel">?</div>
+        <div id="reel1" class="reel">?</div>
+        <div id="reel2" class="reel">?</div>
+    </div>
+    <div class="controls">
+        <button id="stop0" class="stop-btn" onclick="stopReel(0)" disabled>STOP</button>
+        <button id="stop1" class="stop-btn" onclick="stopReel(1)" disabled>STOP</button>
+        <button id="stop2" class="stop-btn" onclick="stopReel(2)" disabled>STOP</button>
+    </div>
+    <button id="bet-btn" onclick="startSlot()">BET (3)</button>
+    <div id="gogo-lamp">CHANCE</div>
+</div>
+
+<script>
+    const symbols = ['🍒', '🔔', '🍇', '🤡', '7️⃣', '7️⃣']; // リール配列の簡略化
+    let credits = 50;
+    let isSpinning = [false, false, false];
+    let reelValues = [0, 0, 0];
+    let timers = [null, null, null];
+    let isWinPending = false; // ボーナス内部フラグ
+
+    const creditEl = document.getElementById('credit');
+    const lampEl = document.getElementById('gogo-lamp');
+
+    function startSlot() {
+        if (credits < 3) return alert("メダルが足りません");
+        
+        // 初期化
+        credits -= 3;
+        updateUI();
+        lampEl.classList.remove('light');
+        
+        // 内部抽選（1/20でボーナスフラグ）
+        if (Math.random() < 0.05) isWinPending = true;
+
+        for (let i = 0; i < 3; i++) {
+            isSpinning[i] = true;
+            document.getElementById(`stop${i}`).disabled = false;
+            spin(i);
+        }
+        document.getElementById('bet-btn').disabled = true;
+    }
+
+    function spin(i) {
+        timers[i] = setInterval(() => {
+            reelValues[i] = Math.floor(Math.random() * symbols.length);
+            document.getElementById(`reel${i}`).innerText = symbols[reelValues[i]];
+        }, 50);
+    }
+
+    function stopReel(i) {
+        clearInterval(timers[i]);
+        isSpinning[i] = false;
+        document.getElementById(`stop${i}`).disabled = true;
+
+        // 全リール停止判定
+        if (!isSpinning.includes(true)) {
+            checkResult();
+            document.getElementById('bet-btn').disabled = false;
+        }
+    }
+
+    function checkResult() {
+        let payout = 0;
+        const res = reelValues.map(v => symbols[v]);
+
+        // ボーナス確定演出（フラグが立っていたら強制的に7を揃える制御の簡易版）
+        // ※本来はリール制御が必要ですが、ここでは結果のみ判定
+        if (res[0] === '7️⃣' && res[1] === '7️⃣' && res[2] === '7️⃣') {
+            payout = 300;
+            alert("BIG BONUS! +300");
+            isWinPending = false;
+        } else if (res[0] === '🍒') {
+            payout = 2;
+        } else if (res[0] === res[1] && res[1] === res[2]) {
+            payout = 10; // 小役揃い
+        }
+
+        // 告知演出
+        if (isWinPending) {
+            lampEl.classList.add('light');
+        }
+
+        credits += payout;
+        updateUI();
+    }
+
+    function updateUI() {
+        creditEl.innerText = credits;
+    }
+</script>
+</body>
+</html>
